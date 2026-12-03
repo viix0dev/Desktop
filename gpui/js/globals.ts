@@ -2,7 +2,13 @@
 // for, which QuickJS does not provide. Imported first by entry.ts. Each is
 // defined only when missing.
 
-declare const __host: { sleep(ms: number): Promise<void>; platform: string; log(line: string): void };
+declare const __host: {
+  sleep(ms: number): Promise<void>;
+  platform: string;
+  log(line: string): void;
+  storageLoad(): string;
+  storageSave(json: string): void;
+};
 const g = globalThis as any;
 
 g.window ??= g;
@@ -97,4 +103,43 @@ g.TextDecoder ??= class TextDecoder {
     }
     return out;
   }
+};
+
+// Drivers that cannot read a setting back from the mouse (glorious/*) keep what
+// they last wrote here, as they would in a browser. Without it they report
+// their defaults after every write (issue #66). Backed by a file the host owns:
+// read on first use (lib/game-profiles.ts reads at load), written on every change.
+let stored: Map<string, string> | undefined;
+const items = (): Map<string, string> => {
+  if (!stored) {
+    stored = new Map();
+    try {
+      const saved = JSON.parse(__host.storageLoad()) ?? {};
+      for (const [key, value] of Object.entries(saved)) {
+        if (typeof value === "string") stored.set(key, value);
+      }
+    } catch {
+      // An unreadable file starts empty, like a cleared browser profile.
+    }
+  }
+  return stored;
+};
+const save = () => __host.storageSave(JSON.stringify(Object.fromEntries(items())));
+g.localStorage ??= {
+  getItem: (key: string) => items().get(String(key)) ?? null,
+  setItem: (key: string, value: string) => {
+    items().set(String(key), String(value));
+    save();
+  },
+  removeItem: (key: string) => {
+    if (items().delete(String(key))) save();
+  },
+  clear: () => {
+    items().clear();
+    save();
+  },
+  key: (index: number) => [...items().keys()][index] ?? null,
+  get length() {
+    return items().size;
+  },
 };

@@ -176,6 +176,9 @@ pub(super) struct DeviceReadout {
     /// `ui.statusNote` reported by the protocol driver when settings could not
     /// be read (e.g. a sleeping wireless mouse behind a receiver).
     pub(super) status_note: Option<String>,
+    /// `ui.valuesVerified` (`true` when absent): DPI and polling were read from
+    /// the mouse, not filled in by the driver.
+    pub(super) values_verified: bool,
 }
 
 impl DeviceReadout {
@@ -262,6 +265,11 @@ impl DeviceReadout {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(str::to_string),
+            values_verified: s
+                .get("ui")
+                .and_then(|u| u.get("valuesVerified"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true),
         }
     }
 }

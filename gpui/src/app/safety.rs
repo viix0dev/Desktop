@@ -372,6 +372,11 @@ impl AppView {
 
 /// The name of the setting, if the mouse does not report what was written.
 fn mismatch(readout: &DeviceReadout, expected: &Expected) -> Option<String> {
+    // DPI and polling the driver filled in itself (e.g. from its own cache)
+    // say nothing about what the mouse holds.
+    if !readout.values_verified && matches!(expected.action.as_str(), "dpi" | "pollingRate") {
+        return None;
+    }
     let wrote = &expected.value;
     let number = |n: Option<f64>| n.map(Value::from);
     let text = |t: &Option<String>| t.clone().map(Value::from);
@@ -390,4 +395,37 @@ fn mismatch(readout: &DeviceReadout, expected: &Expected) -> Option<String> {
     // A value the mouse does not report cannot be checked.
     let read = read.filter(|read| !read.is_null())?;
     (!same_value(wrote, &read)).then_some(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mismatch, DeviceReadout, Expected};
+    use serde_json::{json, Value};
+
+    fn readout(ui: Value) -> DeviceReadout {
+        let status = json!({ "dpi": 800.0, "pollingRateHz": 1000.0, "liftOffDistance": "Medium", "ui": ui });
+        DeviceReadout::from_status(&status, None, Default::default())
+    }
+
+    fn wrote(action: &str, value: Value) -> Expected {
+        Expected { action: action.into(), value }
+    }
+
+    #[test]
+    fn a_mouse_reporting_another_value_is_a_mismatch() {
+        let read = readout(json!({}));
+        assert_eq!(mismatch(&read, &wrote("dpi", json!(3200))).as_deref(), Some("DPI"));
+        assert_eq!(mismatch(&read, &wrote("pollingRate", json!(500))).as_deref(), Some("polling rate"));
+        assert_eq!(mismatch(&read, &wrote("dpi", json!(800))), None);
+    }
+
+    #[test]
+    fn dpi_and_polling_the_driver_filled_in_are_not_checked() {
+        // Issue #66: a write-only driver reports its defaults, not the mouse.
+        let read = readout(json!({ "valuesVerified": false }));
+        assert_eq!(mismatch(&read, &wrote("dpi", json!(3200))), None);
+        assert_eq!(mismatch(&read, &wrote("pollingRate", json!(500))), None);
+        // Other settings are still checked.
+        assert_eq!(mismatch(&read, &wrote("liftOff", json!("High"))).as_deref(), Some("lift-off distance"));
+    }
 }

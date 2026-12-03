@@ -864,7 +864,34 @@ fn install_host<'js>(
             }),
         )?,
     )?;
+    // The file behind `localStorage` in `js/globals.ts`.
+    host.set(
+        "storageLoad",
+        Function::new(ctx.clone(), || {
+            storage_path().and_then(|path| std::fs::read_to_string(path).ok()).unwrap_or_else(|| "{}".into())
+        })?,
+    )?;
+    host.set("storageSave", Function::new(ctx.clone(), save_storage)?)?;
     ctx.globals().set("__host", host)
+}
+
+fn storage_path() -> Option<std::path::PathBuf> {
+    dirs::config_dir().map(|dir| dir.join("openmouse").join("local-storage.json"))
+}
+
+/// Writes through a temporary file, so a crash mid-write leaves the old
+/// contents rather than a truncated file that would load as empty.
+fn save_storage(json: String) {
+    let Some(path) = storage_path() else { return };
+    let temp = path.with_extension("json.tmp");
+    let written = path
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|_| std::fs::write(&temp, json))
+        .and_then(|_| std::fs::rename(&temp, &path));
+    if let Err(error) = written {
+        crate::logging::log(&format!("[hid] could not save local storage: {error}"));
+    }
 }
 
 /// The Tauri `hid_*` command surface, by name, with Tauri's camelCase
