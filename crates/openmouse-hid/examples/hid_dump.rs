@@ -3,6 +3,8 @@
 //!
 //!   cargo run --example hid_dump -- 046d:c09d
 //!
+//! With no argument (double-clicked) it lists the devices and asks for one.
+//!
 //! Then press the button you are investigating (the DPI button, say) and watch
 //! which collection prints what. Ctrl+C to stop; `> dump.txt` to save it.
 //! Windows owns the mouse/keyboard collections, so those report "Access is
@@ -11,13 +13,15 @@
 use std::time::Instant;
 
 fn main() {
-    let usage = "usage: hid_dump vvvv:pppp   (hex vendor:product, e.g. 046d:c09d)";
-    let arg = std::env::args().nth(1).expect(usage);
-    let (vid, pid) = arg.split_once(':').expect(usage);
-    let vid = u16::from_str_radix(vid, 16).expect(usage);
-    let pid = u16::from_str_radix(pid, 16).expect(usage);
-
     let api = hidapi::HidApi::new().expect("hidapi init");
+    let arg = std::env::args().nth(1).unwrap_or_else(|| pick_device(&api));
+    let Some((vid, pid)) = arg.split_once(':').and_then(|(v, p)| {
+        Some((u16::from_str_radix(v.trim(), 16).ok()?, u16::from_str_radix(p.trim(), 16).ok()?))
+    }) else {
+        eprintln!("not a vvvv:pppp id: {arg}   (hex vendor:product, e.g. 046d:c09d)");
+        wait_for_enter();
+        return;
+    };
     let start = Instant::now();
     let mut readers = Vec::new();
     for info in api.device_list().filter(|d| d.vendor_id() == vid && d.product_id() == pid) {
@@ -58,4 +62,28 @@ fn main() {
     for reader in readers {
         let _ = reader.join();
     }
+    // Double-clicked, the console would close before the last lines can be read.
+    wait_for_enter();
+}
+
+/// No argument (the exe was double-clicked): list the devices and ask for one.
+fn pick_device(api: &hidapi::HidApi) -> String {
+    let mut seen = std::collections::BTreeMap::new();
+    for d in api.device_list() {
+        seen.entry((d.vendor_id(), d.product_id()))
+            .or_insert_with(|| d.product_string().unwrap_or("").to_string());
+    }
+    for ((vid, pid), name) in &seen {
+        println!("  {vid:04x}:{pid:04x}  {name}");
+    }
+    print!("\nwhich device (vvvv:pppp)? ");
+    std::io::Write::flush(&mut std::io::stdout()).ok();
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).ok();
+    line.trim().to_string()
+}
+
+fn wait_for_enter() {
+    println!("\npress Enter to close");
+    std::io::stdin().read_line(&mut String::new()).ok();
 }
