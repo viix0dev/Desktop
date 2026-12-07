@@ -23,6 +23,7 @@ import { LOGITECH_COMMANDS, commandFor } from "./lib/logitech-commands";
 import { applyGameProfile } from "./lib/game-profiles";
 import { describeControls, setPrefs, writeControl, writeLighting } from "./controls";
 import { connectToInterface, listCandidateInterfaces, type CandidateInterface } from "./native-hid/scan";
+import { nextDpiChange } from "./dpi-watch";
 
 let lastList = new Map<string, CandidateInterface>();
 const lastStatus = new Map<string, any>();
@@ -114,6 +115,10 @@ async function resolveCandidate(key: string): Promise<CandidateInterface> {
   async stopButtonDepth(): Promise<string> {
     await travel.stop();
     return "{}";
+  },
+  /** Resolves when a mouse changes DPI on its own (its DPI button); see dpi-watch.ts. */
+  async nextDpiChange(): Promise<string> {
+    return JSON.stringify(await nextDpiChange());
   },
   /** Reads or saves one of a mouse's on-board macros. */
   async macros(argsJson: string): Promise<string> {

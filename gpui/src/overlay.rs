@@ -23,6 +23,7 @@ const VISIBLE_FOR: Duration = Duration::from_secs(4);
 enum OverlayKind {
     Message { text: String, error: bool },
     Battery { device: String, percent: u8 },
+    Dpi { device: Option<String>, dpi: Option<u32>, stage: u32 },
 }
 
 struct OverlayView {
@@ -34,11 +35,11 @@ impl Render for OverlayView {
         let fg = cx.theme().foreground;
         let muted = cx.theme().muted_foreground;
 
-        let (icon, accent, title, subtitle, badge): (IconName, Hsla, String, Option<String>, Option<String>) =
+        let (icon, accent, title, subtitle, badge): (Icon, Hsla, String, Option<String>, Option<String>) =
             match &self.kind {
                 OverlayKind::Message { text, error } => {
                     let accent = if *error { cx.theme().danger } else { cx.theme().primary };
-                    (IconName::Bell, accent, text.clone(), None, None)
+                    (Icon::new(IconName::Bell), accent, text.clone(), None, None)
                 }
                 OverlayKind::Battery { device, percent } => {
                     let critical = *percent <= 15;
@@ -46,12 +47,19 @@ impl Render for OverlayView {
                     let heading = if critical { "Critical battery" } else { "Low battery" };
                     let hint = if critical { "Plug in now" } else { "Plug in soon" };
                     (
-                        IconName::BatteryLow,
+                        Icon::new(IconName::BatteryLow),
                         accent,
                         heading.to_string(),
                         Some(format!("{device} · {hint}")),
                         Some(format!("{percent}%")),
                     )
+                }
+                OverlayKind::Dpi { device, dpi, stage } => {
+                    let title = match dpi {
+                        Some(dpi) => format!("{dpi} DPI"),
+                        None => format!("DPI stage {}", stage + 1),
+                    };
+                    (Icon::new(gpui_kit::assets::IconName::Gauge), cx.theme().primary, title, device.clone(), None)
                 }
             };
 
@@ -63,7 +71,7 @@ impl Render for OverlayView {
             .flex()
             .items_center()
             .justify_center()
-            .child(Icon::new(icon).size(px(18.)).text_color(accent));
+            .child(icon.size(px(18.)).text_color(accent));
 
         let text_col = div()
             .flex_1()
@@ -132,6 +140,18 @@ pub fn show_battery(
     corner: OverlayCorner,
 ) -> Option<AnyWindowHandle> {
     show_kind(cx, previous, OverlayKind::Battery { device, percent }, corner)
+}
+
+/// Shows the DPI a mouse just switched to with its own button.
+pub fn show_dpi(
+    cx: &mut App,
+    previous: Option<AnyWindowHandle>,
+    device: Option<String>,
+    dpi: Option<u32>,
+    stage: u32,
+    corner: OverlayCorner,
+) -> Option<AnyWindowHandle> {
+    show_kind(cx, previous, OverlayKind::Dpi { device, dpi, stage }, corner)
 }
 
 fn show_kind(

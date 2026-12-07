@@ -31,6 +31,7 @@ mod device_io;
 mod device_overview;
 mod device_page;
 mod device_state;
+mod dpi_toast;
 mod games_page;
 mod keyboard_panel;
 mod logitech_stages;
@@ -416,6 +417,7 @@ impl AppView {
         view.scan_devices(cx);
         view.watch_devices(cx);
         view.watch_battery(cx);
+        view.watch_dpi_changes(cx);
         if view.settings.obs_overlay {
             view.set_obs(true);
         }

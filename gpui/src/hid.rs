@@ -329,6 +329,15 @@ pub struct DepthSample {
     pub depths: [f32; 2],
 }
 
+/// A DPI change the mouse made on its own (its DPI button). `stage` is 0-based;
+/// `dpi` is that stage's value from the last read, when known.
+#[derive(Debug, Clone, Deserialize)]
+pub struct DpiChange {
+    pub key: String,
+    pub stage: u32,
+    pub dpi: Option<u32>,
+}
+
 /// A Logitech onboard profile, as decoded by the shared protocol library.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OnboardProfile {
@@ -622,6 +631,11 @@ impl HidService {
 
     pub fn stop_button_depth(&self) {
         drop(self.call("stopButtonDepth", None, |_| Ok(())));
+    }
+
+    /// Waits for the next DPI change a mouse makes on its own (see `js/dpi-watch.ts`).
+    pub fn next_dpi_change(&self) -> oneshot::Receiver<Result<DpiChange, String>> {
+        self.call("nextDpiChange", None, |json| serde_json::from_str(&json).map_err(|e| e.to_string()))
     }
 
     /// The Logitech mouse's stored (onboard) profiles. Read on demand - a full

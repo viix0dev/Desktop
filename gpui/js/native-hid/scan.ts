@@ -19,6 +19,7 @@ import type { MouseStatus } from "@openmouse/protocol/drivers/mouse-types";
 import { allKnownVendorIds, candidatesForDevice, type SupportedClient } from "./brands";
 import { listHidInterfaces, TauriHidDevice, type HidInterfaceInfo } from "./tauri-hid-device";
 import { withHidOpenLock } from "./hid-open-lock";
+import { watchDpi } from "../dpi-watch";
 
 // `open()` never touches the wire (see TauriHidDevice.open()/LogitechHidppClient.open())
 // - it just claims the HID handle and registers a listener - so it has no
@@ -217,7 +218,7 @@ async function connectToInterfaceLocked(info: HidInterfaceInfo): Promise<Connect
     try {
       await withTimeout(client.open(), OPEN_TIMEOUT_MS, `${name}.open()`);
       const status = await readInitialStatus(info, client, name);
-      await client.close().catch(() => undefined);
+      if (!watchDpi(info.key, client, status.dpiStages)) await client.close().catch(() => undefined);
       return { key: info.key, brand: candidate.brand, status, driver: name };
     } catch (error) {
       await client.close().catch(() => undefined);
