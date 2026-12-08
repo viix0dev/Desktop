@@ -329,12 +329,12 @@ pub struct DepthSample {
     pub depths: [f32; 2],
 }
 
-/// A DPI change the mouse made on its own (its DPI button). `stage` is 0-based;
-/// `dpi` is that stage's value from the last read, when known.
+/// A DPI change the mouse made on its own (its DPI button). `stage` is 0-based,
+/// when the mouse names one (Razer sends only the DPI); `dpi` when known.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DpiChange {
     pub key: String,
-    pub stage: u32,
+    pub stage: Option<u32>,
     pub dpi: Option<u32>,
 }
 

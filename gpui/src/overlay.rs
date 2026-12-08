@@ -23,7 +23,7 @@ const VISIBLE_FOR: Duration = Duration::from_secs(4);
 enum OverlayKind {
     Message { text: String, error: bool },
     Battery { device: String, percent: u8 },
-    Dpi { device: Option<String>, dpi: Option<u32>, stage: u32 },
+    Dpi { device: Option<String>, dpi: Option<u32>, stage: Option<u32> },
 }
 
 struct OverlayView {
@@ -55,9 +55,10 @@ impl Render for OverlayView {
                     )
                 }
                 OverlayKind::Dpi { device, dpi, stage } => {
-                    let title = match dpi {
-                        Some(dpi) => format!("{dpi} DPI"),
-                        None => format!("DPI stage {}", stage + 1),
+                    let title = match (dpi, stage) {
+                        (Some(dpi), _) => format!("{dpi} DPI"),
+                        (None, Some(stage)) => format!("DPI stage {}", stage + 1),
+                        (None, None) => "DPI changed".to_string(),
                     };
                     (Icon::new(gpui_kit::assets::IconName::Gauge), cx.theme().primary, title, device.clone(), None)
                 }
@@ -148,7 +149,7 @@ pub fn show_dpi(
     previous: Option<AnyWindowHandle>,
     device: Option<String>,
     dpi: Option<u32>,
-    stage: u32,
+    stage: Option<u32>,
     corner: OverlayCorner,
 ) -> Option<AnyWindowHandle> {
     show_kind(cx, previous, OverlayKind::Dpi { device, dpi, stage }, corner)
