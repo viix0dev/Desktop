@@ -18,6 +18,18 @@ impl AppView {
                 {
                     r.dpi = Some(dpi as f64);
                     r.dpi_y = Some(dpi as f64);
+                    // The stages panel marks "Active" from perf.dpiStage; Razer names only
+                    // the DPI, so find the stage holding it.
+                    let controls: Vec<_> = r.tabs.performance.iter_mut().flat_map(|s| s.controls.iter_mut()).collect();
+                    let stage = change.stage.map(|s| s as usize).or_else(|| {
+                        controls.iter().filter_map(|c| c.id.strip_prefix("perf.stage.x.").map(|i| (i, c)))
+                            .find(|(_, c)| c.current.as_f64() == Some(dpi as f64))
+                            .and_then(|(i, _)| i.parse().ok())
+                    });
+                    if let (Some(stage), Some(active)) = (stage, controls.into_iter().find(|c| c.id == "perf.dpiStage")) {
+                        active.current = serde_json::json!(stage);
+                        v.devices.stage_picked = None;
+                    }
                     v.refresh_obs();
                     cx.notify();
                 }
